@@ -20,12 +20,15 @@ on:
         required: true
         default: ''
 
+permissions:
+  contents: read
+
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
     - name: Sync Docker Images
-      uses: ikrong/docker-sync-action@main
+      uses: ikrong/docker-sync-action@4a464cbf87ee5d5e1fa00f4c8a106bb68a5c0525 # main at 2024-06-24
       with:
         source: ${{ github.event.inputs.source }}
         source-credential: ${{ secrets.SOURCE_CREDENTIAL }}
