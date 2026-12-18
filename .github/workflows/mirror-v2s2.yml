@@ -1,0 +1,40 @@
+name: Mirror Image as Docker v2s2 gzip to ACR
+run-name: Mirror ${{ inputs.source_ref }} to ${{ inputs.destination_repo }}
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'Full source image reference (e.g. ghcr.io/owner/repo:tag@sha256:...)'
+        required: true
+        type: string
+      destination_repo:
+        description: 'Target ACR repository:tag (e.g. xiaozhujia/home-assistant:2026.12.2)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror image as v2s2 gzip to Aliyun ACR
+        env:
+          DESTINATION_CREDENTIAL: ${{ secrets.DESTINATION_CREDENTIAL }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          DEST_REPO: ${{ inputs.destination_repo }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACR_USER="${DESTINATION_CREDENTIAL%%:*}"
+          ACR_PASS="${DESTINATION_CREDENTIAL#*:}"
+          echo "::add-mask::${ACR_USER}"
+          echo "::add-mask::${ACR_PASS}"
+          docker run --rm quay.io/skopeo/stable:latest copy \
+            --override-os linux --override-arch amd64 \
+            --format v2s2 \
+            --dest-compress --dest-compress-format gzip \
+            --dest-creds "${ACR_USER}:${ACR_PASS}" \
+            "docker://${SOURCE_REF}" \
+            "docker://registry.cn-beijing.aliyuncs.com/${DEST_REPO}"
