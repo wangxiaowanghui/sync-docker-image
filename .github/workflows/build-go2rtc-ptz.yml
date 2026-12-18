@@ -1,0 +1,51 @@
+name: Build and Push hui-go2rtc-ptz to ACR
+run-name: Build hui-go2rtc:${{ inputs.image_tag }} to ${{ inputs.destination_repo }}
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Target image tag'
+        required: true
+        default: '1.11.0-ptz.1'
+        type: string
+      destination_repo:
+        description: 'Target ACR repository (scope/name)'
+        required: true
+        default: 'xiaozhujia/hui-go2rtc'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Aliyun ACR
+        env:
+          DESTINATION_CREDENTIAL: ${{ secrets.DESTINATION_CREDENTIAL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACR_USER="${DESTINATION_CREDENTIAL%%:*}"
+          ACR_PASS="${DESTINATION_CREDENTIAL#*:}"
+          echo "::add-mask::${ACR_USER}"
+          echo "::add-mask::${ACR_PASS}"
+          printf '%s' "${ACR_PASS}" | docker login registry.cn-beijing.aliyuncs.com -u "${ACR_USER}" --password-stdin
+
+      - name: Build and push go2rtc-ptz
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docker/go2rtc-ptz
+          file: ./docker/go2rtc-ptz/Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: registry.cn-beijing.aliyuncs.com/${{ inputs.destination_repo }}:${{ inputs.image_tag }}
